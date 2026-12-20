@@ -105,7 +105,7 @@ ${cuerpo(r)}
 
 const anuncio = lugar => CFG.adsenseClient
   ? `<div class="ad"><span>Publicidad</span><ins class="adsbygoogle" style="display:block" data-ad-client="${esc(CFG.adsenseClient)}" data-ad-slot="${esc(CFG.adSlots?.[lugar] || '')}" data-ad-format="auto" data-full-width-responsive="true"></ins><script>(adsbygoogle=window.adsbygoogle||[]).push({});</script></div>`
-  : `<div class="ad ad-prueba"><span>Publicidad</span><p>Espacio de anuncio (vista previa)</p></div>`;
+  : '';   // sin cuenta de AdSense no se muestra ningún hueco
 
 function tarjeta(a, r, conAmbito = true) {
   const p = plazo(a);
@@ -122,6 +122,7 @@ function porNiveles(lista, r, vacio, sinEstado = false) {
   return [0, 1, 2, 3, 4].map(n => { const g = l.filter(a => NIVEL[a.am.t] === n); return g.length ? `<h3 class="niv">${NIVELES[n]} <span>${g.length}</span></h3><div class="rejilla">${g.map(a => tarjeta(a, r, n > 0)).join('')}</div>` : ''; }).join('');
 }
 function avisos(r, donde) {
+  if (!CFG.newsletterAction) return '';   // sin servicio de correo conectado, no se muestra el formulario
   return `<section class="aviso"><div class="wrap avisoin">
 <div><h2>Que no se te escape ninguna ayuda</h2><p>Déjanos tu correo y te avisamos cuando salga una ayuda nueva que te pueda interesar${donde ? ` ${esc(donde)}` : ''}. Como mucho, un correo a la semana.</p></div>
 <form class="aviso-form" data-aviso>
@@ -236,7 +237,7 @@ for (const [k, n] of [...TEMAS.F, ...TEMAS.E]) {
     desc: `${l.length} ayudas abiertas de ${n.toLowerCase()} en España. Mira cuáles hay en tu municipio, hasta cuándo se pueden pedir y dónde.`,
     jsonld: [bc([['Inicio', ''], [n, `tema/${k}.html`]])],
     cuerpo: r => `<main><section class="hero hero-${P} hero-corto"><div class="wrap">${migas(r, [[P === 'F' ? 'Particulares' : 'Empresas', `${r}${P === 'F' ? 'particulares' : 'empresas'}.html`], [n]])}<h1>${esc(n)}</h1><p class="lead">${l.length} ayudas abiertas ahora mismo. Para ver solo las de tu municipio, usa el <a href="${r}${P === 'F' ? 'particulares' : 'empresas'}.html">buscador</a>.</p></div></section>
-<section class="sec"><div class="wrap">${porNiveles(l, r, 'Ahora mismo no hay ninguna ayuda abierta de este tema. Déjanos tu correo y te avisamos.')}${anuncio('tema')}</div></section>${avisos(r)}</main>`,
+<section class="sec"><div class="wrap">${porNiveles(l, r, 'Ahora mismo no hay ninguna ayuda abierta de este tema. Vuelve pronto: la web se actualiza cada día.')}${anuncio('tema')}</div></section>${avisos(r)}</main>`,
   });
 }
 
@@ -291,8 +292,8 @@ for (const m of PREVIEW ? [] : T.mun) {
   const vecinos = T.mun.filter(x => x.p === m.p && x.c !== m.c && (!m.k || x.k === m.k)).slice(0, 12);
   const faq = [
     [`¿Cuántas ayudas hay abiertas en ${m.n}?`, `Ahora mismo se pueden pedir ${todas.length} ayudas si vives o trabajas en ${m.n}: ${todas.filter(a => a.am.t === 'mun').length} del ayuntamiento, ${todas.filter(a => ['prov', 'isla', 'com'].includes(a.am.t)).length} de la provincia, la isla o la comarca, ${todas.filter(a => a.am.t === 'ccaa').length} de ${c.n} y ${estatales.length} del Estado.`],
-    [`¿Qué ayudas hay para familias en ${m.n}?`, F.length ? `Por ejemplo: ${F.slice(0, 3).map(a => a.t).join('; ')}.` : `Ahora mismo no hay ayudas locales o autonómicas abiertas para particulares. Te podemos avisar cuando salga una.`],
-    [`¿Qué subvenciones hay para empresas y autónomos en ${m.n}?`, E.length ? `Por ejemplo: ${E.slice(0, 3).map(a => a.t).join('; ')}.` : `Ahora mismo no hay ayudas locales o autonómicas abiertas para negocios. Te podemos avisar cuando salga una.`],
+    [`¿Qué ayudas hay para familias en ${m.n}?`, F.length ? `Por ejemplo: ${F.slice(0, 3).map(a => a.t).join('; ')}.` : `Ahora mismo no hay ayudas locales o autonómicas abiertas para particulares. La lista se actualiza cada día.`],
+    [`¿Qué subvenciones hay para empresas y autónomos en ${m.n}?`, E.length ? `Por ejemplo: ${E.slice(0, 3).map(a => a.t).join('; ')}.` : `Ahora mismo no hay ayudas locales o autonómicas abiertas para negocios. La lista se actualiza cada día.`],
   ];
   pagina({
     ruta: `municipio/${m.s}.html`,
