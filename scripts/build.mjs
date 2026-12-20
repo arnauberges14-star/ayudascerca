@@ -61,6 +61,8 @@ function plazo(a) {
 // ---------- Plantilla ----------
 const FUENTES = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">';
 const ADS = CFG.adsenseClient ? `<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${esc(CFG.adsenseClient)}" crossorigin="anonymous"></script>` : '';
+// Contador de visitas sin cookies (GoatCounter): solo se activa si config.json tiene su código
+const CONTADOR = CFG.goatcounter && !PREVIEW ? `<script data-goatcounter="https://${esc(CFG.goatcounter)}.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>` : '';
 const rutas = [], indexables = [];
 
 function pagina({ ruta, titulo, desc, cuerpo, jsonld = [], noindex = false, h = '' }) {
@@ -79,7 +81,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:locale" content="es_ES">
 ${FUENTES}
 <link rel="stylesheet" href="${r}assets/estilo.css">
-${ADS}
+${ADS}${CONTADOR}
 ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>
 <body data-root="${r}"${PREVIEW ? ' data-preview="1"' : ''} data-news="${esc(CFG.newsletterAction || '')}">
