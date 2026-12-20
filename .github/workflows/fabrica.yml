@@ -1,0 +1,35 @@
+# Cada mañana la fábrica descarga las ayudas nuevas, regenera la web y la publica en GitHub Pages.
+name: Fábrica diaria
+on:
+  schedule:
+    - cron: '17 5 * * *'   # 06:17 en la España peninsular (invierno)
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  fabrica:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Descarga, limpia y genera
+        run: node scripts/fabrica.mjs
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      - name: Guarda los datos del día
+        run: |
+          git config user.name "fabrica-ayudascerca"
+          git config user.email "fabrica@users.noreply.github.com"
+          git add data
+          git commit -m "Ayudas del $(date +%F)" || echo "Sin cambios"
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
