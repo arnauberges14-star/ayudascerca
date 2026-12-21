@@ -31,6 +31,20 @@ for (const a of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/ayudas.json'), 
 ayudas.sort((x, y) => (x.ff || x.ffe || '9999').localeCompare(y.ff || y.ffe || '9999') || y.d.localeCompare(x.d));
 console.log(`Ayudas publicadas: ${ayudas.length} (sin lugar claro: ${sinLugar})`);
 
+// Archivo: ayudas ya cerradas (del último año). Su página se mantiene para no perder lo que Google ya conoce.
+const abiertasId = new Set(ayudas.map(a => a.id));
+const archivo = [];
+const rutaArchivo = path.join(ROOT, 'data/archivo.json');
+for (const a of fs.existsSync(rutaArchivo) ? JSON.parse(fs.readFileSync(rutaArchivo, 'utf8')) : []) {
+  if (abiertasId.has(a.id)) continue;
+  const am = ambito(a, T);
+  if (!am) continue;
+  const pub = a.b === 'FE' ? ['F', 'E'] : [a.b];
+  archivo.push({ ...a, pub, cats: temas(`${a.t} ${a.tl || ''} ${a.fin || ''}`, pub), am, cerrada: a.ff || a.ffe || '', slug: `${a.id}-${slug(a.t).slice(0, 42).replace(/-[^-]*$/, '')}` });
+}
+archivo.sort((x, y) => (y.cerrada || '').localeCompare(x.cerrada || ''));
+console.log(`Ayudas en el archivo: ${archivo.length}`);
+
 const NIVEL = { mun: 0, com: 1, isla: 1, prov: 2, ccaa: 3, es: 4 };
 const NIVELES = ['De tu ayuntamiento', 'De la comarca o la isla', 'De la diputación o la provincia', 'De tu comunidad autónoma', 'Del Estado (toda España)'];
 const ambitoTxt = a => ({ es: () => 'Toda España', ccaa: () => T.ccaaPor[a.am.c].n, prov: () => `Provincia de ${T.provPor[a.am.c].n}`, isla: () => `Isla de ${a.am.c}`, com: () => `Comarca: ${T.comPor[a.am.c].n}`, mun: () => T.munPor[a.am.c].n }[a.am.t]());
@@ -118,10 +132,11 @@ function tarjeta(a, r, conAmbito = true) {
 <div class="aj-pie"><span class="plazo${p.urg ? ' u' : ''}">${esc(p.corto)}</span>${a.p ? `<span class="pres">${euros(a.p)} en total</span>` : ''}<button class="guarda" type="button" data-guarda="${a.id}" aria-pressed="false">Guardar</button></div>
 </article>`;
 }
-function porNiveles(lista, r, vacio, sinEstado = false) {
+const NIVELES_GEN = ['De los ayuntamientos', 'De comarcas e islas', 'De las diputaciones', 'Del gobierno autonómico', 'Del Estado (toda España)'];
+function porNiveles(lista, r, vacio, sinEstado = false, general = false) {
   const l = sinEstado ? lista.filter(a => a.am.t !== 'es') : lista;
   if (!l.length) return `<p class="vacio">${vacio}</p>`;
-  return [0, 1, 2, 3, 4].map(n => { const g = l.filter(a => NIVEL[a.am.t] === n); return g.length ? `<h3 class="niv">${NIVELES[n]} <span>${g.length}</span></h3><div class="rejilla">${g.map(a => tarjeta(a, r, n > 0)).join('')}</div>` : ''; }).join('');
+  return [0, 1, 2, 3, 4].map(n => { const g = l.filter(a => NIVEL[a.am.t] === n); return g.length ? `<h3 class="niv">${(general ? NIVELES_GEN : NIVELES)[n]} <span>${g.length}</span></h3><div class="rejilla">${g.map(a => tarjeta(a, r, general || n > 0)).join('')}</div>` : ''; }).join('');
 }
 function avisos(r, donde) {
   if (!CFG.newsletterAction) return '';   // sin servicio de correo conectado, no se muestra el formulario
@@ -176,7 +191,7 @@ pagina({
 </div></section>
 <section class="banda"><div class="wrap"><div class="cifras"><div><b>${ayudas.length.toLocaleString('es-ES')}</b><span>ayudas abiertas</span></div><div><b>${new Set(ayudas.map(a => a.o)).size.toLocaleString('es-ES')}</b><span>organismos</span></div><div><b>${T.mun.length.toLocaleString('es-ES')}</b><span>municipios</span></div><div><b>0 €</b><span>siempre gratis</span></div></div></div></section>
 <section class="sec"><div class="wrap">
-<h2>Cierran pronto</h2><p class="sub">Los plazos más cercanos. No lo dejes para el último día.</p>
+<h2>Cierran pronto</h2><p class="sub">Los plazos más cercanos. No lo dejes para el último día. <a href="${r}cierran-esta-semana.html">Ver todas las que cierran esta semana</a>.</p>
 <div class="rejilla">${ayudas.filter(a => a.ff || a.ffx).slice(0, 6).map(a => tarjeta(a, r)).join('')}</div>
 ${anuncio('inicio')}
 <h2>Busca por comunidad</h2>
@@ -243,6 +258,20 @@ for (const [k, n] of [...TEMAS.F, ...TEMAS.E]) {
   });
 }
 
+// ---------- Páginas combinadas: tema × comunidad y tema × provincia ----------
+// Solo se crean si tienen ayudas propias suficientes: nada de páginas vacías.
+const ISLA_CCAA = i => ['Mallorca', 'Menorca', 'Eivissa', 'Formentera'].includes(i) ? '04' : '05';
+const enCcaa = (a, cc) => (a.am.t === 'ccaa' && a.am.c === cc) || (a.am.t === 'prov' && T.provPor[a.am.c].a === cc) || (a.am.t === 'mun' && T.munPor[a.am.c].a === cc) || (a.am.t === 'com' && cc === '09') || (a.am.t === 'isla' && ISLA_CCAA(a.am.c) === cc);
+const enProv = (a, p) => (a.am.t === 'prov' && a.am.c === p.c) || (a.am.t === 'mun' && T.munPor[a.am.c].p === p.c) || (a.am.t === 'isla' && T.mun.some(m => m.p === p.c && m.i === a.am.c)) || (a.am.t === 'com' && p.a === '09' && T.mun.some(m => m.p === p.c && m.k === a.am.c));
+const TODOS_TEMAS = [...TEMAS.F, ...TEMAS.E];
+const combosCcaa = {}, combosProv = {};
+for (const c of T.ccaa) combosCcaa[c.c] = TODOS_TEMAS.map(([k, n]) => [k, n, ayudas.filter(a => a.cats.includes(k) && enCcaa(a, c.c))]).filter(x => x[2].length >= 3);
+for (const p of T.prov) combosProv[p.c] = TODOS_TEMAS.map(([k, n]) => [k, n, ayudas.filter(a => a.cats.includes(k) && enProv(a, p))]).filter(x => x[2].length >= 2)
+  .map(([k, n, l]) => [k, n, [...l, ...ayudas.filter(a => a.cats.includes(k) && a.am.t === 'ccaa' && a.am.c === p.a)]]);
+const chipsTema = (r, base, lista) => lista.length ? `<h2 class="h-peq">Por tema</h2><div class="lista-mun">${lista.map(([k, n, l]) => `<a href="${r}${base}/${k}.html">${esc(n)} <span>${l.length}</span></a>`).join('')}</div>` : '';
+const tituloTema = (k, n) => `${TEMAS.F.some(c => c[0] === k) ? 'Ayudas' : 'Subvenciones'} de ${n.toLowerCase()}`;
+const estatalesTema = (r, k) => { const n = estatales.filter(a => a.cats.includes(k)).length; return n ? `<p class="mas">Además, hay <a href="${r}tema/${k}.html">${n} ayudas del Estado de este tema</a> que se pueden pedir desde cualquier lugar.</p>` : ''; };
+
 // ---------- Comunidades y provincias ----------
 pagina({
   ruta: 'comunidades.html', h: 'C',
@@ -261,7 +290,7 @@ for (const c of T.ccaa) {
     desc: `${deCcaa.length} ayudas abiertas de ${c.n} para particulares, familias, autónomos y empresas, además de las de cada provincia y ayuntamiento.`,
     jsonld: [bc([['Inicio', ''], ['Comunidades', 'comunidades.html'], [c.n, `comunidad/${c.s}.html`]])],
     cuerpo: r => `<main><section class="hero hero-corto"><div class="wrap">${migas(r, [['Comunidades', `${r}comunidades.html`], [c.n]])}<h1>Ayudas en ${esc(c.n)}</h1><p class="lead">${deCcaa.length} ayudas del gobierno autonómico abiertas. Elige tu provincia para ver también las de tu ayuntamiento y tu diputación.</p>
-<div class="lista-mun">${provs.map(p => `<a href="${href.prov(r, p)}">${esc(p.n)} <span>${propiasProv(p).length}</span></a>`).join('')}</div></div></section>
+<div class="lista-mun">${provs.map(p => `<a href="${href.prov(r, p)}">${esc(p.n)} <span>${propiasProv(p).length}</span></a>`).join('')}</div>${chipsTema(r, `comunidad/${c.s}`, combosCcaa[c.c])}</div></section>
 <section class="sec"><div class="wrap"><h2>Para particulares y familias <span class="n">${deCcaa.filter(a => a.pub.includes('F')).length}</span></h2><div class="rejilla">${deCcaa.filter(a => a.pub.includes('F')).map(a => tarjeta(a, r, false)).join('') || '<p class="vacio">Ahora mismo no hay ninguna abierta.</p>'}</div>
 <h2>Para empresas y autónomos <span class="n">${deCcaa.filter(a => a.pub.includes('E')).length}</span></h2><div class="rejilla">${deCcaa.filter(a => a.pub.includes('E')).map(a => tarjeta(a, r, false)).join('') || '<p class="vacio">Ahora mismo no hay ninguna abierta.</p>'}</div>${anuncio('comunidad')}</div></section>${avisos(r, `en ${c.n}`)}</main>`,
   });
@@ -277,11 +306,48 @@ for (const p of T.prov) {
     desc: `${propias.length} ayudas abiertas de la diputación y los ayuntamientos de ${p.n}, más las de ${c.n} y el Estado. Elige tu municipio.`,
     jsonld: [bc([['Inicio', ''], [c.n, `comunidad/${c.s}.html`], [p.n, `provincia/${p.s}.html`]])],
     cuerpo: r => `<main><section class="hero hero-corto"><div class="wrap">${migas(r, [[c.n, href.ccaa(r, c)], [p.n]])}<h1>Ayudas en la provincia de ${esc(p.n)}</h1><p class="lead">${propias.length} ayudas propias de la diputación, cabildos, consejos y ayuntamientos de la provincia. Elige tu municipio para verlas todas juntas.</p>
-${conLocales.length ? `<h2 class="h-peq">Municipios con ayudas propias abiertas</h2><div class="lista-mun">${conLocales.map(([m, n]) => `<a href="${href.mun(r, m)}">${esc(m.n)} <span>${n}</span></a>`).join('')}</div>` : ''}</div></section>
+${conLocales.length ? `<h2 class="h-peq">Municipios con ayudas propias abiertas</h2><div class="lista-mun">${conLocales.map(([m, n]) => `<a href="${href.mun(r, m)}">${esc(m.n)} <span>${n}</span></a>`).join('')}</div>` : ''}${chipsTema(r, `provincia/${p.s}`, combosProv[p.c])}</div></section>
 <section class="sec"><div class="wrap">${porNiveles(propias.filter(a => a.am.t !== 'mun'), r, `Ahora mismo no hay ayudas abiertas de la diputación de ${esc(p.n)}.`)}${anuncio('provincia')}
 <h2>Todos los municipios de ${esc(p.n)} <span class="n">${muns.length}</span></h2><div class="lista-mun lista-peq">${muns.map(m => `<a href="${href.mun(r, m)}">${esc(m.n)}</a>`).join('')}</div></div></section>${avisos(r, `en la provincia de ${p.n}`)}</main>`,
   });
 }
+
+for (const c of T.ccaa) for (const [k, n, l] of combosCcaa[c.c]) {
+  const P = TEMAS.F.some(x => x[0] === k) ? 'F' : 'E', tt = tituloTema(k, n);
+  pagina({
+    ruta: `comunidad/${c.s}/${k}.html`, h: P,
+    titulo: `${tt} en ${c.n} ${ANO}: ${l.length} abiertas | ${NOMBRE}`,
+    desc: `${l.length} ${tt.toLowerCase()} abiertas ahora en ${c.n}: del gobierno autonómico, las diputaciones y los ayuntamientos. Plazos y enlace oficial.`,
+    jsonld: [bc([['Inicio', ''], [c.n, `comunidad/${c.s}.html`], [n, `comunidad/${c.s}/${k}.html`]])],
+    cuerpo: r => `<main><section class="hero hero-${P} hero-corto"><div class="wrap">${migas(r, [[c.n, href.ccaa(r, c)], [n]])}<h1>${esc(tt)} en ${esc(c.n)}</h1><p class="lead">${l.length} ayudas abiertas ahora mismo en ${esc(c.n)}. Para ver solo las de tu pueblo, busca tu <a href="${href.ccaa(r, c)}">provincia y municipio</a>.</p></div></section>
+<section class="sec"><div class="wrap">${porNiveles(l, r, '', false, true)}${estatalesTema(r, k)}${anuncio('tema')}
+${chipsTema(r, `comunidad/${c.s}`, combosCcaa[c.c].filter(x => x[0] !== k))}</div></section>${avisos(r, `en ${c.n}`)}</main>`,
+  });
+}
+for (const p of T.prov) for (const [k, n, l] of combosProv[p.c]) {
+  const c = T.ccaaPor[p.a], P = TEMAS.F.some(x => x[0] === k) ? 'F' : 'E', tt = tituloTema(k, n);
+  pagina({
+    ruta: `provincia/${p.s}/${k}.html`, h: P,
+    titulo: `${tt} en ${p.n} ${ANO}: ${l.length} abiertas | ${NOMBRE}`,
+    desc: `${l.length} ${tt.toLowerCase()} abiertas ahora en la provincia de ${p.n}: ayuntamientos, diputación y ${c.n}. Plazos y enlace oficial.`,
+    jsonld: [bc([['Inicio', ''], [c.n, `comunidad/${c.s}.html`], [p.n, `provincia/${p.s}.html`], [n, `provincia/${p.s}/${k}.html`]])],
+    cuerpo: r => `<main><section class="hero hero-${P} hero-corto"><div class="wrap">${migas(r, [[c.n, href.ccaa(r, c)], [p.n, href.prov(r, p)], [n]])}<h1>${esc(tt)} en ${esc(p.n)}</h1><p class="lead">${l.length} ayudas abiertas en la provincia de ${esc(p.n)}, de los ayuntamientos a ${esc(c.n)}.</p></div></section>
+<section class="sec"><div class="wrap">${porNiveles(l, r, '', false, true)}${estatalesTema(r, k)}${anuncio('tema')}
+${chipsTema(r, `provincia/${p.s}`, combosProv[p.c].filter(x => x[0] !== k))}</div></section>${avisos(r, `en la provincia de ${p.n}`)}</main>`,
+  });
+}
+
+// ---------- Cierran esta semana ----------
+const semana = ayudas.filter(a => { const f = a.ff || (a.ffx ? a.ffe : ''); return f && diasEntre(HOY, f) <= 7; });
+pagina({
+  ruta: 'cierran-esta-semana.html',
+  titulo: `Ayudas que cierran esta semana (${fechaLarga(HOY)}) | ${NOMBRE}`,
+  desc: `${semana.length} ayudas y subvenciones públicas que se pueden pedir solo hasta los próximos 7 días. Que no se te pase el plazo.`,
+  jsonld: [bc([['Inicio', ''], ['Cierran esta semana', 'cierran-esta-semana.html']])],
+  cuerpo: r => `<main><section class="hero hero-corto"><div class="wrap">${migas(r, [['Cierran esta semana']])}<h1>Ayudas que cierran esta semana</h1><p class="lead">${semana.length} ayudas con el plazo a punto de acabar. Si alguna es para ti, pídela ya.</p></div></section>
+<section class="sec"><div class="wrap"><h2>Para particulares y familias</h2><div class="rejilla">${semana.filter(a => a.pub.includes('F')).map(a => tarjeta(a, r)).join('') || '<p class="vacio">Ninguna esta semana.</p>'}</div>
+<h2>Para empresas y autónomos</h2><div class="rejilla">${semana.filter(a => a.pub.includes('E')).map(a => tarjeta(a, r)).join('') || '<p class="vacio">Ninguna esta semana.</p>'}</div>${anuncio('tema')}</div></section>${avisos(r)}</main>`,
+});
 
 // ---------- Municipios ----------
 if (PREVIEW) pagina({ ruta: 'municipio.html', noindex: true, titulo: `Ayudas en tu municipio | ${NOMBRE}`, desc: 'Ayudas abiertas en tu municipio.', cuerpo: () => '<main data-dinamico="municipio"><section class="hero hero-corto"><div class="wrap"><p class="lead">Cargando…</p></div></section></main>' });
@@ -316,6 +382,7 @@ for (const m of PREVIEW ? [] : T.mun) {
 <p class="mas">Además, hay <a href="${r}estatales.html">${estatales.length} ayudas del Estado</a> que puedes pedir desde ${esc(m.n)}.</p>
 ${anuncio('municipio')}
 <h2>Preguntas frecuentes</h2><div class="faq">${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+${(() => { const ce = archivo.filter(a => aplicaA(a, m) && ['mun', 'isla', 'com', 'prov'].includes(a.am.t)).slice(0, 6); return ce.length ? `<h2>Cerradas hace poco</h2><p class="sub">Suelen volver a convocarse: así sabes qué esperar.</p><ul class="cerradas">${ce.map(a => `<li><a href="${href.ayuda(r, a)}">${esc(a.t)}</a>${a.cerrada ? ` <span>cerró el ${fechaLarga(a.cerrada)}</span>` : ''}</li>`).join('')}</ul>` : ''; })()}
 <h2>Otros municipios cerca</h2><div class="lista-mun">${vecinos.map(v => `<a href="${href.mun(r, v)}">${esc(v.n)}</a>`).join('')}<a href="${href.prov(r, p)}">Toda la provincia</a></div>
 </div></section>${avisos(r, enM(m.n))}</main>`,
   });
@@ -356,6 +423,37 @@ ${a.fi ? `<div><dt>Se puede pedir desde</dt><dd>${fechaLarga(a.fi)}</dd></div>` 
 <button class="guarda guarda-grande" type="button" data-guarda="${a.id}" aria-pressed="false">Guardar esta ayuda</button>
 ${munLink ? `<p class="peq">Mira todas las <a href="${href.mun(r, munLink)}">ayudas en ${esc(munLink.n)}</a>.</p>` : ''}
 </div><aside class="ficha-lat">${anuncio('ficha')}${rel.length ? `<h2>También te puede interesar</h2>${rel.map(b => tarjeta(b, r)).join('')}` : ''}</aside></div></section>${avisos(r)}</main>`,
+  });
+}
+
+// ---------- Archivo: fichas de ayudas ya cerradas ----------
+for (const a of PREVIEW ? [] : archivo) {
+  const pubTxt = a.pub.map(x => x === 'F' ? 'particulares y familias' : 'empresas y autónomos').join(' y ');
+  const mismoSitio = b => b.am.t === a.am.t && b.am.c === a.am.c;
+  const parecidas = ayudas.filter(b => b.cats.some(k => a.cats.includes(k)) && (mismoSitio(b) || (a.am.t !== 'es' && b.am.t === 'ccaa' && enCcaa(a, b.am.c)))).slice(0, 6);
+  const munLink = a.am.t === 'mun' ? T.munPor[a.am.c] : null;
+  pagina({
+    ruta: `ayuda/${a.slug}.html`, h: a.pub[0],
+    titulo: `${a.t.slice(0, 70)}${a.t.length > 70 ? '…' : ''} (cerrada) | ${NOMBRE}`,
+    desc: `Esta ayuda de ${a.o} para ${pubTxt} ya está cerrada${a.cerrada ? ` desde el ${fechaLarga(a.cerrada)}` : ''}. Mira las ayudas parecidas que están abiertas ahora.`,
+    jsonld: [bc([['Inicio', ''], [a.t.slice(0, 60), `ayuda/${a.slug}.html`]])],
+    cuerpo: r => `<main>
+<section class="hero hero-corto"><div class="wrap">${migas(r, [[a.pub[0] === 'F' ? 'Particulares' : 'Empresas', `${r}${a.pub[0] === 'F' ? 'particulares' : 'empresas'}.html`], ['Ayuda cerrada']])}
+<div class="aj-cab"><span class="et et-cerrada">Plazo cerrado</span>${a.cats.map(k => `<a class="et et-tema" href="${r}tema/${k}.html">${esc(temaNombre(k))}</a>`).join('')}</div>
+<h1 class="h1-ayuda">${esc(a.t)}</h1><p class="lead">${esc(a.o)}</p></div></section>
+<section class="sec"><div class="wrap ficha"><div class="ficha-main">
+<div class="plazo-grande cerrada"><b>Esta ayuda ya está cerrada</b><span>${a.cerrada ? `El plazo terminó el ${fechaLarga(a.cerrada)}. ` : ''}Muchas ayudas como esta se vuelven a convocar: cuando salga una nueva, aparecerá en esta web.</span></div>
+<dl class="datos">
+<div><dt>Quién la daba</dt><dd>${esc(a.o)}</dd></div>
+<div><dt>Para quién</dt><dd>${esc(pubTxt[0].toUpperCase() + pubTxt.slice(1))}</dd></div>
+<div><dt>Dónde se aplicaba</dt><dd>${esc(ambitoTxt(a))}</dd></div>
+${a.p ? `<div><dt>Dinero total de la convocatoria</dt><dd>${euros(a.p)}</dd></div>` : ''}
+<div><dt>Publicada el</dt><dd>${fechaLarga(a.d)}</dd></div>
+<div><dt>Código BDNS</dt><dd>${esc(a.id)}</dd></div>
+</dl>
+<a class="boton-oficial secundario" href="${esc(urlOficial(a))}" rel="noopener nofollow" target="_blank">Ver la convocatoria oficial</a>
+${munLink ? `<p class="peq">Mira las <a href="${href.mun(r, munLink)}">ayudas abiertas ahora en ${esc(munLink.n)}</a>.</p>` : ''}
+</div><aside class="ficha-lat">${parecidas.length ? `<h2>Ayudas parecidas abiertas ahora</h2>${parecidas.map(b => tarjeta(b, r)).join('')}` : `<h2>Busca otras ayudas</h2><p><a href="${r}${a.pub[0] === 'F' ? 'particulares' : 'empresas'}.html">Ver las ayudas abiertas para ${a.pub[0] === 'F' ? 'particulares' : 'empresas'}</a>.</p>`}</aside></div></section></main>`,
   });
 }
 

@@ -197,3 +197,10 @@ h3.et-F,h3.et-E{background:none;font-size:18px;padding:0;margin-bottom:10px}
 .lista-mun a span{color:var(--suau);font-size:13px;margin-left:4px}
 .lista-peq a{font-size:14px;padding:6px 10px}
 .tl{color:var(--suau);font-size:15px;margin-top:8px;font-style:italic}
+/* Archivo de ayudas cerradas */
+.et-cerrada{background:rgba(255,255,255,.08);border:1px solid var(--vora);color:var(--suau)}
+.plazo-grande.cerrada{background:rgba(255,255,255,.05);border-color:var(--vora)}
+.boton-oficial.secundario{background:transparent;color:inherit;border:1px solid var(--vora);font-size:16px}
+.cerradas{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:8px}
+.cerradas li{padding:10px 14px;border:1px solid var(--vora);border-radius:12px}
+.cerradas span{display:block;color:var(--suau);font-size:14px}

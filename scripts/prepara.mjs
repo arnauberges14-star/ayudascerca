@@ -80,7 +80,7 @@ function limpiaOrgano(o) {
 
 const fuentes = fs.readdirSync(path.join(ROOT, 'data')).filter(f => /^bruto.*\.json$/.test(f));
 const bruto = fuentes.flatMap(f => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', f), 'utf8')));
-const vistos = new Set(), out = [];
+const vistos = new Set(), out = [], archivo = [];
 let cerradas = 0, excluidas = 0;
 for (const r of bruto) {
   if (vistos.has(r.id)) continue;
@@ -91,8 +91,9 @@ for (const r of bruto) {
   if (a.s && !/^https?:\/\//.test(a.s.trim())) delete a.s; else if (a.s) a.s = a.s.trim();
   if (!a.ff) { const e = estimaFin(a); if (e) { a.ffe = e.d; a.ffx = e.exacto; } }
   const fin = a.ff || a.ffe;
-  if (fin && fin < HOY) { cerradas++; continue; }
+  if (fin && fin < HOY) { cerradas++; archivo.push(a); continue; }
   out.push(a);
 }
 fs.writeFileSync(path.join(ROOT, 'data/ayudas.json'), JSON.stringify(out));
+fs.writeFileSync(path.join(ROOT, 'data/archivo.json'), JSON.stringify(archivo));   // ayudas ya cerradas: se mantienen como páginas de archivo
 console.log(`Convocatorias: ${bruto.length} · abiertas: ${out.length} · ya cerradas: ${cerradas} · no son para personas ni empresas: ${excluidas}`);
