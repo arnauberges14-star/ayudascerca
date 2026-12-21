@@ -49,6 +49,15 @@ function recuperaPropios(s) {
 }
 const mayusculas = s => { const l = s.replace(/[^A-Za-zÀ-ÿ]/g, ''); return l.length && l.replace(/[^A-ZÀ-Þ]/g, '').length / l.length > 0.6; };
 
+// Arregla caracteres que llegan rotos del registro (una «?» en lugar de una tilde, una ñ o un apóstrofo)
+const ROTOS = [
+  [/\b([dlsnmDLSNM])\?(?=[aeiouhàèéíòóúAEIOUH])/g, "$1'"],
+  [/([cs])i\?n\b/gi, '$1ión'], [/([cs])i\?ns\b/gi, '$1ions'], [/\?nes\b/g, 'ones'],
+  [/a\?o(s?)\b/g, 'año$1'], [/A\?O(S?)\b/g, 'AÑO$1'], [/\b([Jj])\?venes/g, '$1óvenes'], [/([cs])i\?(?=[\s,.;:)]|$)/gi, '$1ió'],
+  [/\?a\b/g, 'ía'], [/\?o\b/g, 'ío'],
+];
+const reparaRotos = t => t && t.includes('?') ? ROTOS.reduce((x, [re, por]) => x.replace(re, por), t) : t;
+
 function limpiaTitulo(t) {
   let s = t.replace(/[`´’]/g, "'").replace(/l¿/gi, "l'").replace(/d¿/gi, "d'").replace(/\s+/g, ' ').trim();
   const ref = s.match(/^(.{0,200}?)\b(por (el|la) (que|cual) se (aprueba|convoca|establece|abre)n?|que aprueba[n]?|pola que se \w+|per la qual s'aprov\w+|per la qual es convoquen)\s+/i);
@@ -86,8 +95,9 @@ for (const r of bruto) {
   if (vistos.has(r.id)) continue;
   vistos.add(r.id);
   if (!r.o || NO_PUBLICO.test(r.t + ' ' + (r.tl || '')) || RUIDO.test(r.t + ' ' + (r.tl || ''))) { excluidas++; continue; }
-  const a = { ...r, n1: N1[r.n1] || r.n1, t: limpiaTitulo(r.t), o: limpiaOrgano(r.o) };
-  if (a.tl) a.tl = limpiaTitulo(a.tl);
+  const a = { ...r, n1: N1[r.n1] || r.n1, t: limpiaTitulo(reparaRotos(r.t)), o: limpiaOrgano(reparaRotos(r.o)) };
+  if (a.tl) a.tl = limpiaTitulo(reparaRotos(a.tl));
+  if (a.fin) a.fin = reparaRotos(a.fin);
   if (a.s && !/^https?:\/\//.test(a.s.trim())) delete a.s; else if (a.s) a.s = a.s.trim();
   if (!a.ff) { const e = estimaFin(a); if (e) { a.ffe = e.d; a.ffx = e.exacto; } }
   const fin = a.ff || a.ffe;
