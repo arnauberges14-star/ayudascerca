@@ -2,7 +2,7 @@
 name: Fábrica diaria
 on:
   schedule:
-    - cron: '17 5 * * *'   # 06:17 en la España peninsular (invierno)
+    - cron: '17 2-23/3 * * *'   # cada 3 horas (03:17, 06:17, 09:17... hora peninsular en invierno)
   workflow_dispatch:
 permissions:
   contents: write
