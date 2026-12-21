@@ -16,7 +16,7 @@ const DIAS_COMPLETO = 120;
 
 const hoy = new Date();
 const estado = fs.existsSync(ESTADO) ? JSON.parse(fs.readFileSync(ESTADO, 'utf8')) : {};
-const completo = process.argv.includes('--completo') || !estado.ultima || hoy.getDay() === 1;   // los lunes, repaso completo
+const completo = process.argv.includes('--completo') || !estado.ultima || (hoy.getDay() === 1 && estado.completo !== hoy.toISOString().slice(0, 10));   // los lunes, un repaso completo (solo una vez)
 const desde = completo ? new Date(Date.now() - DIAS_COMPLETO * 864e5) : new Date(new Date(estado.ultima).getTime() - 3 * 864e5);
 
 const dma = d => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -83,7 +83,7 @@ const limite = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
 const todas = new Map(anteriores.filter(a => a.d >= limite).map(a => [a.id, a]));
 for (const a of nuevas) todas.set(a.id, a);
 fs.writeFileSync(BRUTO, JSON.stringify([...todas.values()]));
-fs.writeFileSync(ESTADO, JSON.stringify({ ultima: hoy.toISOString().slice(0, 10) }));
+fs.writeFileSync(ESTADO, JSON.stringify({ ultima: hoy.toISOString().slice(0, 10), completo: completo ? hoy.toISOString().slice(0, 10) : estado.completo }));
 console.log(`Nuevas o actualizadas: ${nuevas.length} · total guardadas: ${todas.size}`);
 
 const node = process.execPath;
