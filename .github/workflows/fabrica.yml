@@ -33,3 +33,6 @@ jobs:
         with:
           path: dist
       - uses: actions/deploy-pages@v4
+      - name: Avisa a los buscadores (IndexNow)
+        run: node scripts/indexnow.mjs
+        continue-on-error: true

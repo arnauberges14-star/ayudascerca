@@ -472,6 +472,27 @@ for (let i = 0; i < indexables.length; i += 45000) {
   mapas.push(f);
 }
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${mapas.map(f => `<sitemap><loc>${BASE}/${f}</loc><lastmod>${HOY}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`);
+// IndexNow: clave pública y lista de direcciones nuevas para avisar a Bing y otros buscadores
+if (CFG.indexnowKey && !PREVIEW) {
+  fs.writeFileSync(path.join(OUT, `${CFG.indexnowKey}.txt`), CFG.indexnowKey);
+  const rutaIdx = path.join(ROOT, 'data/indexables.json');
+  const antes = new Set(fs.existsSync(rutaIdx) ? JSON.parse(fs.readFileSync(rutaIdx, 'utf8')) : []);
+  const urls = indexables.map(u => `${BASE}/${u.replace(/index\.html$/, '')}`);
+  const nuevas = urls.filter(u => !antes.has(u));
+  const siempre = [`${BASE}/`, `${BASE}/cierran-esta-semana.html`];
+  fs.writeFileSync(path.join(ROOT, 'data/indexnow-pendientes.json'), JSON.stringify([...new Set([...siempre, ...nuevas])].slice(0, 10000)));
+  fs.writeFileSync(rutaIdx, JSON.stringify(urls));
+}
+// Orden de prioridad para pedir a Google que indexe (lo usa la tarea diaria del panel)
+if (!PREVIEW) {
+  const pr = ['index.html', 'particulares.html', 'empresas.html', 'comunidades.html', 'estatales.html', 'cierran-esta-semana.html',
+    ...T.ccaa.map(c => `comunidad/${c.s}.html`),
+    ...T.ccaa.flatMap(c => combosCcaa[c.c].map(([k, n, l]) => [`comunidad/${c.s}/${k}.html`, l.length])).sort((a, b) => b[1] - a[1]).map(x => x[0]),
+    ...T.prov.map(p => `provincia/${p.s}.html`),
+    ...T.prov.flatMap(p => combosProv[p.c].map(([k, n, l]) => [`provincia/${p.s}/${k}.html`, l.length])).sort((a, b) => b[1] - a[1]).map(x => x[0]),
+  ].filter(u => indexables.includes(u));
+  fs.writeFileSync(path.join(OUT, 'assets/prioridad.json'), JSON.stringify(pr.map(u => `${BASE}/${u.replace(/index\.html$/, '')}`)));
+}
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${BASE}/sitemap.xml\n`);
 fs.writeFileSync(path.join(OUT, 'assets/estadisticas.json'), JSON.stringify({ fecha: HOY, ayudas_abiertas: ayudas.length, archivo: archivo.length, paginas: rutas.length, indexables: indexables.length }));
 console.log(`Páginas generadas: ${rutas.length} · en el sitemap: ${indexables.length}`);
