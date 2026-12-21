@@ -473,4 +473,5 @@ for (let i = 0; i < indexables.length; i += 45000) {
 }
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${mapas.map(f => `<sitemap><loc>${BASE}/${f}</loc><lastmod>${HOY}</lastmod></sitemap>`).join('\n')}\n</sitemapindex>\n`);
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${BASE}/sitemap.xml\n`);
+fs.writeFileSync(path.join(OUT, 'assets/estadisticas.json'), JSON.stringify({ fecha: HOY, ayudas_abiertas: ayudas.length, archivo: archivo.length, paginas: rutas.length, indexables: indexables.length }));
 console.log(`Páginas generadas: ${rutas.length} · en el sitemap: ${indexables.length}`);
