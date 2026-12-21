@@ -81,7 +81,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:locale" content="es_ES">
 ${FUENTES}
 <link rel="stylesheet" href="${r}assets/estilo.css">
-${ADS}${CONTADOR}
+${ADS}${CONTADOR}${CFG.googleVerification ? `<meta name="google-site-verification" content="${esc(CFG.googleVerification)}">` : ''}
 ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>
 <body data-root="${r}"${PREVIEW ? ' data-preview="1"' : ''} data-news="${esc(CFG.newsletterAction || '')}">
