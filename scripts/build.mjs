@@ -95,6 +95,7 @@ ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
 <meta property="og:title" content="${esc(titulo)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:locale" content="es_ES">
 ${FUENTES}
 <link rel="stylesheet" href="${r}assets/estilo.css">
+<link rel="icon" href="${r}favicon.ico" sizes="48x48"><link rel="icon" href="${r}assets/favicon.svg" type="image/svg+xml"><link rel="icon" href="${r}assets/favicon-96.png" type="image/png" sizes="96x96"><link rel="apple-touch-icon" href="${r}assets/apple-touch-icon.png"><meta name="theme-color" content="#0b1433">
 ${ADS}${CONTADOR}${CFG.googleVerification ? `<meta name="google-site-verification" content="${esc(CFG.googleVerification)}">` : ''}
 ${jsonld.map(j => `<script type="application/ld+json">${JSON.stringify(j).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>
@@ -156,6 +157,7 @@ const buscadorMun = (id, ph) => `<div class="combo" data-combo><input id="${id}"
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true });
 for (const f of fs.readdirSync(path.join(ROOT, 'src'))) fs.copyFileSync(path.join(ROOT, 'src', f), path.join(OUT, 'assets', f));
+fs.copyFileSync(path.join(ROOT, 'src', 'favicon.ico'), path.join(OUT, 'favicon.ico'));  // Google y los navegadores también lo buscan en la raíz
 
 // Datos para el buscador del navegador (y para las páginas dinámicas de la vista previa)
 fs.writeFileSync(path.join(OUT, 'assets/datos.json'), JSON.stringify({
