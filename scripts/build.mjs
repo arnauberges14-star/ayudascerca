@@ -17,6 +17,10 @@ const BASE = CFG.siteUrl.replace(/\/$/, '');
 // ---------- Datos ----------
 const T = cargaTerritorio(path.join(ROOT, 'data/territorio.json'));
 const resumenes = fs.existsSync(path.join(ROOT, 'data/resumenes.json')) ? JSON.parse(fs.readFileSync(path.join(ROOT, 'data/resumenes.json'), 'utf8')) : {};
+// La dirección de cada ficha no cambia aunque se corrija el título (Google ya la conoce)
+const rutaSlugs = path.join(ROOT, 'data/slugs.json');
+const SLUGS = fs.existsSync(rutaSlugs) ? JSON.parse(fs.readFileSync(rutaSlugs, 'utf8')) : {};
+const slugDe = a => SLUGS[a.id] ||= `${a.id}-${slug(a.t).slice(0, 42).replace(/-[^-]*$/, '')}`;
 const ayudas = [];
 let sinLugar = 0;
 for (const a of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/ayudas.json'), 'utf8'))) {
@@ -26,7 +30,7 @@ for (const a of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/ayudas.json'), 
   const am = ambito(a, T);
   if (!am) { sinLugar++; continue; }
   const pub = a.b === 'FE' ? ['F', 'E'] : [a.b];
-  ayudas.push({ ...a, pub, cats: temas(`${a.t} ${a.tl || ''} ${a.fin || ''}`, pub), am, slug: `${a.id}-${slug(a.t).slice(0, 42).replace(/-[^-]*$/, '')}` });
+  ayudas.push({ ...a, pub, cats: temas(`${a.t} ${a.tl || ''} ${a.fin || ''}`, pub), am, slug: slugDe(a) });
 }
 ayudas.sort((x, y) => (x.ff || x.ffe || '9999').localeCompare(y.ff || y.ffe || '9999') || y.d.localeCompare(x.d));
 console.log(`Ayudas publicadas: ${ayudas.length} (sin lugar claro: ${sinLugar})`);
@@ -40,9 +44,10 @@ for (const a of fs.existsSync(rutaArchivo) ? JSON.parse(fs.readFileSync(rutaArch
   const am = ambito(a, T);
   if (!am) continue;
   const pub = a.b === 'FE' ? ['F', 'E'] : [a.b];
-  archivo.push({ ...a, pub, cats: temas(`${a.t} ${a.tl || ''} ${a.fin || ''}`, pub), am, cerrada: a.ff || a.ffe || '', slug: `${a.id}-${slug(a.t).slice(0, 42).replace(/-[^-]*$/, '')}` });
+  archivo.push({ ...a, pub, cats: temas(`${a.t} ${a.tl || ''} ${a.fin || ''}`, pub), am, cerrada: a.ff || a.ffe || '', slug: slugDe(a) });
 }
 archivo.sort((x, y) => (y.cerrada || '').localeCompare(x.cerrada || ''));
+if (!PREVIEW) fs.writeFileSync(rutaSlugs, JSON.stringify(SLUGS));
 console.log(`Ayudas en el archivo: ${archivo.length}`);
 
 const NIVEL = { mun: 0, com: 1, isla: 1, prov: 2, ccaa: 3, es: 4 };
@@ -59,7 +64,9 @@ const href = {
   ccaa: (r, c) => `${r}comunidad/${c.s}.html`,
 };
 
+const abierta = a => !(a.fi > HOY);
 function plazo(a) {
+  if (!abierta(a)) return { txt: `Se puede pedir desde el ${fechaLarga(a.fi)}${a.ff ? `, hasta el ${fechaLarga(a.ff)}` : ''}`, corto: `Abre el ${fechaLarga(a.fi).replace(/ de \d{4}$/, '')}`, urg: false };
   if (a.ff) {
     const d = diasEntre(HOY, a.ff);
     return { txt: `Hasta el ${fechaLarga(a.ff)}`, corto: d === 0 ? 'Último día hoy' : d === 1 ? 'Queda 1 día' : `Quedan ${d} días`, urg: d <= 10 };
@@ -194,7 +201,7 @@ pagina({
 <section class="banda"><div class="wrap"><div class="cifras"><div><b>${ayudas.length.toLocaleString('es-ES')}</b><span>ayudas abiertas</span></div><div><b>${new Set(ayudas.map(a => a.o)).size.toLocaleString('es-ES')}</b><span>organismos</span></div><div><b>${T.mun.length.toLocaleString('es-ES')}</b><span>municipios</span></div><div><b>0 €</b><span>siempre gratis</span></div></div></div></section>
 <section class="sec"><div class="wrap">
 <h2>Cierran pronto</h2><p class="sub">Los plazos más cercanos. No lo dejes para el último día. <a href="${r}cierran-esta-semana.html">Ver todas las que cierran esta semana</a>.</p>
-<div class="rejilla">${ayudas.filter(a => a.ff || a.ffx).slice(0, 6).map(a => tarjeta(a, r)).join('')}</div>
+<div class="rejilla">${ayudas.filter(a => (a.ff || a.ffx) && abierta(a)).slice(0, 6).map(a => tarjeta(a, r)).join('')}</div>
 ${anuncio('inicio')}
 <h2>Busca por comunidad</h2>
 <div class="cgrid">${T.ccaa.map(c => `<a class="cc" href="${href.ccaa(r, c)}"><b>${esc(c.n)}</b><span>${ayudas.filter(a => (a.am.t === 'ccaa' && a.am.c === c.c) || (a.am.t !== 'es' && a.am.t !== 'ccaa' && (a.am.t === 'prov' ? T.provPor[a.am.c].a === c.c : a.am.t === 'mun' ? T.munPor[a.am.c].a === c.c : a.am.t === 'com' ? c.c === '09' : (a.am.t === 'isla' && (['Mallorca', 'Menorca', 'Eivissa', 'Formentera'].includes(a.am.c) ? '04' : '05') === c.c)))).length} ayudas propias</span></a>`).join('')}</div>
@@ -232,7 +239,7 @@ for (const [P, ruta, titulo, h1, sub, form] of [
     jsonld: [bc([['Inicio', ''], [h1, ruta]])],
     cuerpo: r => `<main><section class="hero hero-${P}"><div class="wrap heroin"><div class="hero-txt">${migas(r, [[h1]])}<h1>${h1}</h1><p class="lead">${sub}</p></div>${form()}</div></section>
 <section class="sec"><div class="wrap"><div id="resultados" aria-live="polite"><h2>Las que cierran antes <span class="n">${l.length.toLocaleString('es-ES')} abiertas</span></h2><p class="sub">Rellena el formulario para ver solo las que te tocan.</p>
-<div class="rejilla">${l.filter(a => a.ff || a.ffx).slice(0, 18).map(a => tarjeta(a, r)).join('')}</div></div>${anuncio(P)}</div></section>${avisos(r)}</main>`,
+<div class="rejilla">${l.filter(a => (a.ff || a.ffx) && abierta(a)).slice(0, 18).map(a => tarjeta(a, r)).join('')}</div></div>${anuncio(P)}</div></section>${avisos(r)}</main>`,
   });
 }
 
@@ -340,7 +347,7 @@ ${chipsTema(r, `provincia/${p.s}`, combosProv[p.c].filter(x => x[0] !== k))}</di
 }
 
 // ---------- Cierran esta semana ----------
-const semana = ayudas.filter(a => { const f = a.ff || (a.ffx ? a.ffe : ''); return f && diasEntre(HOY, f) <= 7; });
+const semana = ayudas.filter(a => { const f = a.ff || (a.ffx ? a.ffe : ''); return f && abierta(a) && diasEntre(HOY, f) <= 7; });
 pagina({
   ruta: 'cierran-esta-semana.html',
   titulo: `Ayudas que cierran esta semana (${fechaLarga(HOY)}) | ${NOMBRE}`,
@@ -409,6 +416,7 @@ for (const a of PREVIEW ? [] : ayudas) {
 <h1 class="h1-ayuda">${esc(a.t)}</h1><p class="lead">${esc(a.o)}</p>${a.tl && a.tl !== a.t ? `<p class="tl">${esc(a.tl)}</p>` : ''}</div></section>
 <section class="sec"><div class="wrap ficha"><div class="ficha-main">
 <div class="plazo-grande${p.urg ? ' u' : ''}"><b>${esc(p.corto)}</b><span>${esc(p.txt)}</span></div>
+${a.nota ? `<p class="nota-plazo">${esc(a.nota)}</p>` : ''}${a.ok ? `<p class="nota-plazo">Plazo comprobado por ${esc(NOMBRE)} el ${fechaLarga(a.ok)}.</p>` : a.dud ? '<p class="nota-plazo">El 31 de diciembre es la fecha que consta en el registro oficial. A veces indica el final del programa y el plazo para pedirla acaba antes: confírmalo en la convocatoria.</p>' : ''}
 ${res ? `<h2>En pocas palabras</h2><p>${esc(res.resumen)}</p>${res.quien ? `<h2>Quién la puede pedir</h2><p>${esc(res.quien)}</p>` : ''}` : ''}
 <dl class="datos">
 <div><dt>Quién la da</dt><dd>${esc(a.o)}</dd></div>
@@ -445,6 +453,7 @@ for (const a of PREVIEW ? [] : archivo) {
 <h1 class="h1-ayuda">${esc(a.t)}</h1><p class="lead">${esc(a.o)}</p></div></section>
 <section class="sec"><div class="wrap ficha"><div class="ficha-main">
 <div class="plazo-grande cerrada"><b>Esta ayuda ya está cerrada</b><span>${a.cerrada ? `El plazo terminó el ${fechaLarga(a.cerrada)}. ` : ''}Muchas ayudas como esta se vuelven a convocar: cuando salga una nueva, aparecerá en esta web.</span></div>
+${a.nota ? `<p class="nota-plazo">${esc(a.nota)}</p>` : ''}
 <dl class="datos">
 <div><dt>Quién la daba</dt><dd>${esc(a.o)}</dd></div>
 <div><dt>Para quién</dt><dd>${esc(pubTxt[0].toUpperCase() + pubTxt.slice(1))}</dd></div>

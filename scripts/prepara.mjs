@@ -15,23 +15,39 @@ const iso = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStar
 const sumaDias = (f, n) => { const t = new Date(f + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + Math.round(n)); return t.toISOString().slice(0, 10); };
 
 // Las que no son para personas ni empresas (ayuntamientos, entidades...)
-const NO_PUBLICO = /ayuntamientos|entidades locales|a los municipios|municipios de menos|ajuntaments o ens|als municipis de|ens locals|entitats municipals|\bESAL\b|subvenc\w+ a (entitats|entidades)|centros (privados )?concertados|centres privats concertats|comunidades de regantes|comunitats de regants|empresas de inserci|empreses d'inserci|centros especiales de empleo|centres especials de treball|L[ií]nia 2\. Entitats/i;
+const NO_PUBLICO = /ayuntamientos|entidades locales|a los municipios|municipios de menos|ajuntaments o ens|als municipis de|ens locals|entitats municipals|\bESAL\b|subvenc\w+ a (entitats|entidades)|centros (privados )?concertados|centres privats concertats|comunidades de regantes|comunitats de regants|inversiones municipales|impartici[oó]n de cursos|entidades y actividades|entidades organizadoras|empresas de inserci|empreses d'inserci|centros especiales de empleo|centres especials de treball|L[ií]nia 2\. Entitats/i;
 
 // Concursos, premios, ferias y sorteos: no son ayudas que la gente busque
-const RUIDO = /concurso|\bconcurs\b|\bpremios?\b|\bpremis?\b|certamen|sorteo|\bferia\b|\bfira\b|mostra de|muestra de teatro|carnaval|carnestoltes|bel[eé]n|pessebre|lehiaketa|sari/i;
+const RUIDO = /concurso|\bconcurs\b|\bpremios?\b|\bpremis?\b|certamen|sorteo|\bferia\b|\bfira\b|mostra de|muestra de teatro|carnaval|carnestoltes|bel[eé]n|pessebre|lehiaketa|\bsari|jocs florals|hackathon/i;
+
+// El registro dice que el plazo ya terminó (sin fecha): no se puede publicar como abierta
+const YA_CERRADA = /(solicitudes|plazo|per[ií]odo|termini)[^.]{0,40}\b(cerrado|tancat|finalizado|finalitzat)\b/i;
+
+// Días hábiles de verdad: sin fines de semana ni festivos nacionales
+const FESTIVOS = new Set(['01-01', '01-06', '05-01', '08-15', '10-12', '11-01', '12-06', '12-08', '12-25']);
+const VIERNES_SANTO = new Set(['2026-04-03', '2027-03-26', '2028-04-14', '2029-03-30']);
+function sumaHabiles(f, n) {
+  let d = f;
+  for (let i = 0; i < n;) { d = sumaDias(d, 1); const s = new Date(d + 'T12:00:00Z').getUTCDay(); if (s && s !== 6 && !FESTIVOS.has(d.slice(5)) && !VIERNES_SANTO.has(d)) i++; }
+  return d;
+}
+const ORDINALES = [[/decimo ?quint[oa]/, 'quince'], [/vigesim[oa]/, 'veinte'], [/trigesim[oa]/, 'treinta'], [/decim[oa]|\bdese\b/, 'diez']];
 
 function estimaFin(a) {
-  const t = (a.tf || '').toLowerCase().replace(/[`´’]/g, "'").normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  let t = (a.tf || '').toLowerCase().replace(/[`´’]/g, "'").normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (!t) return null;
   let m = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (m) return { d: iso(m[3], m[2], m[1]), exacto: true };
-  m = t.match(/(\d{1,2}) d(?:e |')(\w+) (?:de |del )(\d{4})/);
+  m = t.match(/(\d{1,2}) (?:d(?:e |'))?(\w+) (?:de |del )(\d{4})/);
   if (m && MESES[m[2]]) return { d: iso(m[3], MESES[m[2]], m[1]), exacto: true };
   if (/ultim dia de l'any|final del ano|fin de ano/.test(t)) return { d: `${a.d.slice(0, 4)}-12-31`, exacto: true };
+  m = t.match(/todo el ano (\d{4})|tot l'any (\d{4})/);
+  if (m) return { d: `${m[1] || m[2]}-12-31`, exacto: true };
+  for (const [re, por] of ORDINALES) if (re.test(t) && /\bdia\b/.test(t)) { t = t.replace(re, por).replace(/\bdia (habil|natural)\b/, (x, y) => y === 'habil' ? 'dias habiles' : 'dias naturales').replace(/\bdia\b/, 'dias'); break; }
   m = t.match(/(\d+|un|una|uno|dos|tres|diez|deu|quince|quinze|veinte|vint|treinta|trenta)\s*(?:\(\d+\)\s*)?(dias|dies|mes(?:os|es)?)\s*(habils|habiles|laborales|naturals|naturales)?/);
   if (m) {
     const n = NUMS[m[1]] ?? +m[1], meses = m[2].startsWith('mes'), habiles = /habil|laboral/.test(m[3] || '');
-    return { d: sumaDias(a.fi || a.d, (meses ? n * 30.5 : n * (habiles ? 1.45 : 1)) + 10), exacto: false };
+    return { d: sumaDias(habiles && !meses ? sumaHabiles(a.fi || a.d, n) : sumaDias(a.fi || a.d, meses ? n * 30.5 : n), a.fi ? 0 : 10), exacto: false };
   }
   return null;
 }
@@ -89,16 +105,28 @@ function limpiaOrgano(o) {
 
 const fuentes = fs.readdirSync(path.join(ROOT, 'data')).filter(f => /^bruto.*\.json$/.test(f));
 const bruto = fuentes.flatMap(f => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', f), 'utf8')));
+const acorta = (s, n = 170) => s && s.length > n ? s.slice(0, n - 1).replace(/[\s,;:]+\S*$/, '') + '…' : s;
+const rutaCorr = path.join(ROOT, 'data/correcciones.json');      // comprobadas a mano; mandan sobre el registro
+const CORR = fs.existsSync(rutaCorr) ? JSON.parse(fs.readFileSync(rutaCorr, 'utf8')) : {};
 const vistos = new Set(), out = [], archivo = [];
 let cerradas = 0, excluidas = 0;
 for (const r of bruto) {
   if (vistos.has(r.id)) continue;
   vistos.add(r.id);
-  if (!r.o || NO_PUBLICO.test(r.t + ' ' + (r.tl || '')) || RUIDO.test(r.t + ' ' + (r.tl || ''))) { excluidas++; continue; }
+  const corr = CORR[r.id];
+  if (!r.o || !corr && (NO_PUBLICO.test(r.t + ' ' + (r.tl || '')) || RUIDO.test(r.t + ' ' + (r.tl || '')))) { excluidas++; continue; }
   const a = { ...r, n1: N1[r.n1] || r.n1, t: limpiaTitulo(reparaRotos(r.t)), o: limpiaOrgano(reparaRotos(r.o)) };
   if (a.tl) a.tl = limpiaTitulo(reparaRotos(a.tl));
   if (a.fin) a.fin = reparaRotos(a.fin);
   if (a.s && !/^https?:\/\//.test(a.s.trim())) delete a.s; else if (a.s) a.s = a.s.trim();
+  a.t = acorta(a.t); if (a.tl) a.tl = acorta(a.tl);
+  if (corr) {
+    for (const k of ['t', 'ff', 'fi', 'b', 'nota']) if (corr[k]) a[k] = corr[k];
+    if (corr.t) delete a.tl;
+    if (corr.ff) { a.ok = corr.comprobado; delete a.tf; }
+    if (corr.cerrada) { cerradas++; delete a.ff; archivo.push(a); continue; }
+  } else if (a.ff && a.ff.endsWith('-12-31')) a.dud = 1;      // suele ser el fin del programa y no el del plazo: se avisa en la ficha
+  if (!a.ff && YA_CERRADA.test(a.tf || '')) { cerradas++; archivo.push(a); continue; }
   if (!a.ff) { const e = estimaFin(a); if (e) { a.ffe = e.d; a.ffx = e.exacto; } }
   const fin = a.ff || a.ffe;
   if (fin && fin < HOY) { cerradas++; archivo.push(a); continue; }

@@ -46,6 +46,7 @@
     return { es: () => 'Toda España', ccaa: () => CCAA(c)[1], prov: () => 'Provincia de ' + PROV(c)[1], isla: () => 'Isla de ' + c, com: () => 'Comarca: ' + (datos.k.find(k => k[0] === c)?.[1] || ''), mun: () => datos.m.find(m => m[0] === c)?.[1] || '' }[t]();
   }
   function plazo(a, hoy) {
+    if (a.fi && a.fi > hoy) return { corto: `Abre el ${fechaLarga(a.fi).replace(/ de \d{4}$/, '')}`, txt: `Se puede pedir desde el ${fechaLarga(a.fi)}${a.ff ? `, hasta el ${fechaLarga(a.ff)}` : ''}`, urg: false };
     if (a.ff) { const d = dias(hoy, a.ff); return { corto: d <= 0 ? 'Último día hoy' : d === 1 ? 'Queda 1 día' : `Quedan ${d} días`, txt: `Hasta el ${fechaLarga(a.ff)}`, urg: d <= 10 }; }
     if (a.fe) { const d = dias(hoy, a.fe); return { corto: d <= 10 ? 'Puede cerrar pronto' : 'Plazo aproximado', txt: `Plazo aproximado: hacia el ${fechaLarga(a.fe)}. La convocatoria dice «${a.tf}»: confirma la fecha exacta antes de presentarla.`, urg: d <= 10 }; }
     return { corto: 'Consulta el plazo', txt: a.tf ? `Plazo: ${a.tf}` : 'Plazo: consulta la convocatoria', urg: false };

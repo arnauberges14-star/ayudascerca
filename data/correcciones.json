@@ -1,0 +1,71 @@
+{
+  "_leeme": "Correcciones comprobadas a mano. La fabrica las aplica encima de los datos de la BDNS cada vez que se ejecuta. Campos: ff (fin), fi (inicio), t (titulo), cerrada (true = se archiva), nota (texto visible en la ficha), comprobado (fecha).",
+  "949761": {
+    "t": "Bono Alquiler Joven de Castilla y León",
+    "fi": "2026-12-28",
+    "ff": "2027-01-20",
+    "comprobado": "2026-12-22"
+  },
+  "938636": {
+    "t": "Termalismo Valenciano 2027: estancias en balnearios para personas mayores",
+    "ff": "2027-05-03",
+    "comprobado": "2026-12-22"
+  },
+  "950015": {
+    "t": "Becas para preparar oposiciones a juez y fiscal en Cataluña",
+    "fi": "2026-12-23",
+    "ff": "2027-01-22",
+    "comprobado": "2026-12-23"
+  },
+  "950066": {
+    "t": "Becas para preparar oposiciones a letrado de la Administración de Justicia en Cataluña",
+    "fi": "2026-12-23",
+    "ff": "2027-01-22",
+    "comprobado": "2026-12-23"
+  },
+  "946623": {
+    "t": "Tarjeta monedero «Compra a prop» de Cornellà de Llobregat",
+    "cerrada": true,
+    "nota": "Las tarjetas de esta campaña ya están agotadas. Quien la tenga puede usarla hasta el 31 de marzo de 2027.",
+    "comprobado": "2026-12-23"
+  },
+  "947934": {
+    "t": "Ayudas al alquiler de vivienda en la Comunitat Valenciana",
+    "fi": "2026-12-15",
+    "ff": "2026-12-29",
+    "nota": "Se pide en la sede de la Generalitat, trámite 113008.",
+    "comprobado": "2026-12-23"
+  },
+  "949909": {
+    "t": "Ayudas para arreglar viviendas vacías y alquilarlas en la Comunitat Valenciana",
+    "ff": "2027-03-01",
+    "comprobado": "2026-12-23"
+  },
+  "932041": {
+    "t": "Ayudas para jóvenes que se sacan el carné de conducir B en Castilla y León",
+    "ff": "2027-01-15",
+    "nota": "Para permisos expedidos entre el 1 de octubre y el 31 de diciembre de 2026.",
+    "comprobado": "2026-12-23"
+  },
+  "945290": {
+    "t": "Ayudas para jóvenes que se sacan el carné de conducir A2 o B en Galicia",
+    "ff": "2027-03-15",
+    "comprobado": "2026-12-22"
+  },
+  "930146": {
+    "t": "Ayudas a jóvenes para equipar la vivienda comprada en Albacete",
+    "ff": "2027-01-31",
+    "comprobado": "2026-12-23"
+  },
+  "940380": {
+    "t": "Ayudas para la eficiencia energética de edificios del sector terciario en la Comunitat Valenciana",
+    "b": "E",
+    "comprobado": "2026-12-23"
+  },
+  "943787": {
+    "t": "Ayudas para rehabilitar viviendas vacías y alquilarlas a precio asequible en la Comunitat Valenciana",
+    "fi": "2026-12-10",
+    "ff": "2027-03-10",
+    "comprobado": "2026-12-23"
+  }
+}
