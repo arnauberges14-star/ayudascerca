@@ -496,12 +496,21 @@ if (CFG.indexnowKey && !PREVIEW) {
 }
 // Orden de prioridad para pedir a Google que indexe (lo usa la tarea diaria del panel)
 if (!PREVIEW) {
-  const pr = ['index.html', 'particulares.html', 'empresas.html', 'comunidades.html', 'estatales.html', 'cierran-esta-semana.html',
+  // Primero lo de empresas y autónomos (es lo que más impresiones tiene en Search Console), luego lo de particulares
+  const esE = new Set(TEMAS.E.map(([k]) => k));
+  const porN = (lista, base, filtro) => lista.flatMap(x => x.combos.filter(([k]) => filtro(k)).map(([k, n, l]) => [`${base}/${x.s}/${k}.html`, l.length])).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const ccaaC = T.ccaa.map(c => ({ s: c.s, combos: combosCcaa[c.c] })), provC = T.prov.map(p => ({ s: p.s, combos: combosProv[p.c] }));
+  const pr = [...new Set(['index.html', 'empresas.html',
+    ...TEMAS.E.map(([k]) => `tema/${k}.html`),
+    ...porN(ccaaC, 'comunidad', k => esE.has(k)),
+    'particulares.html', 'comunidades.html', 'estatales.html', 'cierran-esta-semana.html',
+    ...TEMAS.F.map(([k]) => `tema/${k}.html`),
     ...T.ccaa.map(c => `comunidad/${c.s}.html`),
-    ...T.ccaa.flatMap(c => combosCcaa[c.c].map(([k, n, l]) => [`comunidad/${c.s}/${k}.html`, l.length])).sort((a, b) => b[1] - a[1]).map(x => x[0]),
+    ...porN(ccaaC, 'comunidad', k => !esE.has(k)),
     ...T.prov.map(p => `provincia/${p.s}.html`),
-    ...T.prov.flatMap(p => combosProv[p.c].map(([k, n, l]) => [`provincia/${p.s}/${k}.html`, l.length])).sort((a, b) => b[1] - a[1]).map(x => x[0]),
-  ].filter(u => indexables.includes(u));
+    ...porN(provC, 'provincia', k => esE.has(k)),
+    ...porN(provC, 'provincia', k => !esE.has(k)),
+  ])].filter(u => indexables.includes(u));
   fs.writeFileSync(path.join(OUT, 'assets/prioridad.json'), JSON.stringify(pr.map(u => `${BASE}/${u.replace(/index\.html$/, '')}`)));
 }
 fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${BASE}/sitemap.xml\n`);
